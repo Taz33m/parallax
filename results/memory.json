@@ -1,0 +1,83 @@
+[
+  {
+    "height": 720,
+    "baseline": {
+      "IOAccelerator (graphics)": 11848909,
+      "owned unmapped (graphics)": 174168474,
+      "IOSurface": 5308416
+    },
+    "samples": [
+      {
+        "IOAccelerator (graphics)": 18454938,
+        "owned unmapped (graphics)": 217579520,
+        "IOSurface": 16357786
+      },
+      {
+        "IOAccelerator (graphics)": 18454938,
+        "owned unmapped (graphics)": 188219392,
+        "IOSurface": 16357786
+      },
+      {
+        "IOAccelerator (graphics)": 11114906,
+        "owned unmapped (graphics)": 188219392,
+        "IOSurface": 16357786
+      }
+    ],
+    "medianResidentBytes": 223032116,
+    "deltaBytes": 31706317
+  },
+  {
+    "height": 1080,
+    "baseline": {
+      "IOAccelerator (graphics)": 14260634,
+      "owned unmapped (graphics)": 174168474,
+      "IOSurface": 5636096
+    },
+    "samples": [
+      {
+        "IOAccelerator (graphics)": 18559795,
+        "owned unmapped (graphics)": 254908826,
+        "IOSurface": 38902170
+      },
+      {
+        "IOAccelerator (graphics)": 18559795,
+        "owned unmapped (graphics)": 254908826,
+        "IOSurface": 38902170
+      },
+      {
+        "IOAccelerator (graphics)": 11219763,
+        "owned unmapped (graphics)": 225548698,
+        "IOSurface": 38902170
+      }
+    ],
+    "medianResidentBytes": 312370791,
+    "deltaBytes": 118305587
+  },
+  {
+    "height": 1440,
+    "baseline": {
+      "IOAccelerator (graphics)": 14155776,
+      "owned unmapped (graphics)": 174168474,
+      "IOSurface": 5636096
+    },
+    "samples": [
+      {
+        "IOAccelerator (graphics)": 18559795,
+        "owned unmapped (graphics)": 307442483,
+        "IOSurface": 64592282
+      },
+      {
+        "IOAccelerator (graphics)": 18559795,
+        "owned unmapped (graphics)": 307442483,
+        "IOSurface": 64592282
+      },
+      {
+        "IOAccelerator (graphics)": 6668288,
+        "owned unmapped (graphics)": 273678336,
+        "IOSurface": 64592282
+      }
+    ],
+    "medianResidentBytes": 390594560,
+    "deltaBytes": 196634214
+  }
+]

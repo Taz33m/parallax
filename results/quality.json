@@ -1,0 +1,173 @@
+{
+  "protocol": {
+    "geometry": "Meridian Court",
+    "scene": 3,
+    "clips": [
+      {
+        "w": 1920,
+        "h": 1080,
+        "seed": 73,
+        "path": "static",
+        "frames": 32,
+        "first": 8
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "seed": 109,
+        "path": "orbit",
+        "frames": 32,
+        "first": 8
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "seed": 151,
+        "path": "pan",
+        "frames": 32,
+        "first": 8
+      }
+    ],
+    "lpips": "SqueezeNet v0.1, native RGB"
+  },
+  "overall": {
+    "Bilinear": {
+      "psnr": 26.414326542947496,
+      "ssim": 0.6445878433684508,
+      "lpips": 0.3172814665983121,
+      "instability": 0.05154566929358788,
+      "staticPixels": 69633969
+    },
+    "Lanczos-3": {
+      "psnr": 24.647315752885252,
+      "ssim": 0.5657104017833868,
+      "lpips": 0.33987903750191134,
+      "instability": 0.06794001452480974,
+      "staticPixels": 69633969
+    },
+    "Spatial U-Net": {
+      "psnr": 27.70837651854717,
+      "ssim": 0.7474508651842674,
+      "lpips": 0.27492734634627897,
+      "instability": 0.038206649062570756,
+      "staticPixels": 69633969
+    },
+    "Temporal U-Net": {
+      "psnr": 29.865443081502075,
+      "ssim": 0.8691172202428182,
+      "lpips": 0.19653479180609187,
+      "instability": 0.009834657504830086,
+      "staticPixels": 69633969
+    }
+  },
+  "regions": {
+    "depthAccepted": {
+      "pixels": 136623567,
+      "l1": 0.021330840938824813
+    },
+    "depthRejected": {
+      "pixels": 2335799,
+      "l1": 0.06622771606850071
+    },
+    "belowHalfPixel": {
+      "pixels": 74140146,
+      "l1": 0.022025096383001274
+    },
+    "overEightPixels": {
+      "pixels": 21642657,
+      "l1": 0.022906711544078272
+    }
+  },
+  "byPath": {
+    "static": {
+      "Bilinear": {
+        "psnr": 26.4640735051708,
+        "ssim": 0.6465633250772953,
+        "lpips": 0.32497861329466105,
+        "instability": 0.051423624506846254,
+        "staticPixels": 44282336
+      },
+      "Lanczos-3": {
+        "psnr": 24.68951392442782,
+        "ssim": 0.5678513068705797,
+        "lpips": 0.34934356715530157,
+        "instability": 0.06774569103863445,
+        "staticPixels": 44282336
+      },
+      "Spatial U-Net": {
+        "psnr": 27.773791331444347,
+        "ssim": 0.7499854601919651,
+        "lpips": 0.2829426433891058,
+        "instability": 0.03776145295623632,
+        "staticPixels": 44282336
+      },
+      "Temporal U-Net": {
+        "psnr": 30.086704976918572,
+        "ssim": 0.8701253589242697,
+        "lpips": 0.20050470530986786,
+        "instability": 0.009566044458943516,
+        "staticPixels": 44282336
+      }
+    },
+    "orbit": {
+      "Bilinear": {
+        "psnr": 26.197511675403735,
+        "ssim": 0.6597987562417984,
+        "lpips": 0.29897904116660357,
+        "instability": 0.05203967209348056,
+        "staticPixels": 21783331
+      },
+      "Lanczos-3": {
+        "psnr": 24.538891897350936,
+        "ssim": 0.5856375209987164,
+        "lpips": 0.32084620371460915,
+        "instability": 0.06864038805491915,
+        "staticPixels": 21783331
+      },
+      "Spatial U-Net": {
+        "psnr": 27.334016127749887,
+        "ssim": 0.7561742085963488,
+        "lpips": 0.26027381140738726,
+        "instability": 0.03935206541213784,
+        "staticPixels": 21783331
+      },
+      "Temporal U-Net": {
+        "psnr": 29.295113196492952,
+        "ssim": 0.8723940048366785,
+        "lpips": 0.18570662615820765,
+        "instability": 0.010450308239704019,
+        "staticPixels": 21783331
+      }
+    },
+    "pan": {
+      "Bilinear": {
+        "psnr": 26.581394448267975,
+        "ssim": 0.6274014487862587,
+        "lpips": 0.32788674533367157,
+        "instability": 0.05004450760619482,
+        "staticPixels": 3568302
+      },
+      "Lanczos-3": {
+        "psnr": 24.713541436877012,
+        "ssim": 0.5436423774808645,
+        "lpips": 0.34944734163582325,
+        "instability": 0.06607599894470854,
+        "staticPixels": 3568302
+      },
+      "Spatial U-Net": {
+        "psnr": 28.017322096447256,
+        "ssim": 0.7361929267644882,
+        "lpips": 0.2815655842423439,
+        "instability": 0.03673909953653899,
+        "staticPixels": 3568302
+      },
+      "Temporal U-Net": {
+        "psnr": 30.214511071094726,
+        "ssim": 0.8648322969675064,
+        "lpips": 0.20339304395020008,
+        "instability": 0.009409774581181909,
+        "staticPixels": 3568302
+      }
+    }
+  }
+}

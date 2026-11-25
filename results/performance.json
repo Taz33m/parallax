@@ -1,0 +1,78 @@
+{
+  "adapter": {
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false
+  },
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "runs": [
+    {
+      "w": 1280,
+      "h": 720,
+      "frames": 2000,
+      "warmup": 90,
+      "logicalBytes": 38650664,
+      "passes": 4,
+      "dispatches": 12,
+      "completion": {
+        "p50": 0.7000000476837158,
+        "p99": 1.300000011920929
+      },
+      "gpuFrame": {
+        "p50": 0.458752,
+        "p99": 0.98304
+      },
+      "reconstruction": {
+        "p50": 0.393216,
+        "p99": 0.65536
+      }
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "frames": 2000,
+      "warmup": 90,
+      "logicalBytes": 79264424,
+      "passes": 4,
+      "dispatches": 12,
+      "completion": {
+        "p50": 0.8999999761581421,
+        "p99": 1.399999976158142
+      },
+      "gpuFrame": {
+        "p50": 0.589824,
+        "p99": 0.98304
+      },
+      "reconstruction": {
+        "p50": 0.458752,
+        "p99": 0.720896
+      }
+    },
+    {
+      "w": 2560,
+      "h": 1440,
+      "frames": 2000,
+      "warmup": 90,
+      "logicalBytes": 136109224,
+      "passes": 4,
+      "dispatches": 12,
+      "completion": {
+        "p50": 1.199999988079071,
+        "p99": 1.600000023841858
+      },
+      "gpuFrame": {
+        "p50": 0.917504,
+        "p99": 1.245184
+      },
+      "reconstruction": {
+        "p50": 0.65536,
+        "p99": 0.917504
+      }
+    }
+  ],
+  "browser": "158.0.8127.37",
+  "os": "macOS-27.0-arm64-arm-64bit",
+  "chip": "Apple M5 Pro"
+}

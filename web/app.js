@@ -1,0 +1,239 @@
+import { gpu } from "./raster.js";
+import { Engine } from "./engine.js";
+const $ = (s) => document.querySelector(s);
+const controls = [
+  ...document.querySelectorAll("aside button,aside select,.transport button,#split"),
+];
+let engine,
+  context,
+  playing = false,
+  busy = false,
+  mode = 0,
+  animation = 0;
+const lock = (on) =>
+  controls.forEach((el) => {
+    el.disabled = on;
+  });
+const setStatus = (text, on) => {
+  $("#status").textContent = text;
+  $("#lamp").classList.toggle("on", on);
+};
+const showFrame = () => {
+  $("#frame").textContent = "Frame " + String(Math.max(0, engine.frame - 1)).padStart(4, "0");
+};
+function playingState(on) {
+  playing = on;
+  $("#play").classList.toggle("playing", on);
+  $("#play").setAttribute("aria-label", on ? "Pause camera sequence" : "Play camera sequence");
+  cancelAnimationFrame(animation);
+  if (on) animation = requestAnimationFrame(tick);
+}
+function tick() {
+  if (!playing || busy) return;
+  engine.draw();
+  showFrame();
+  animation = requestAnimationFrame(tick);
+}
+function redraw() {
+  const split = Number($("#split").value);
+  $("#divider").style.left = split + "%";
+  $("#split").setAttribute("aria-valuetext", Math.round(split) + " percent bilinear");
+  if (engine) {
+    engine.split = split / 100;
+    engine.mode = mode;
+    engine.redraw();
+  }
+}
+function inspection(i) {
+  mode = i;
+  document.querySelectorAll(".mode").forEach((b, k) => {
+    b.classList.toggle("selected", k === i);
+    b.setAttribute("aria-pressed", String(k === i));
+  });
+  for (const el of ["#left-label", "#right-label", "#divider", "#split"]) $(el).hidden = i === 2;
+  $("#view-info").textContent = [
+    "Bilinear / temporal",
+    "Mean RGB error · 12×",
+    "Depth / variance rejection",
+  ][i];
+  $("#legend").innerHTML = [
+    '<span class="hint-symbol">↔</span> Drag the divider to compare the same frame.',
+    '<i class="ramp"></i> Dark to bright · mean absolute RGB error, scaled 12× against the native reference.',
+    '<i class="swatch red"></i> Depth rejected <i class="swatch cyan"></i> Variance or range clamped',
+  ][i];
+  redraw();
+}
+function route() {
+  const page = ["measurements", "method"].includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "workbench";
+  for (const el of document.querySelectorAll("main>section")) el.hidden = el.id !== page;
+  for (const el of document.querySelectorAll("nav a")) {
+    if (el.hash === "#" + page) el.setAttribute("aria-current", "page");
+    else el.removeAttribute("aria-current");
+  }
+  if (page !== "workbench") playingState(false);
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+route();
+function failed(error) {
+  busy = false;
+  playingState(false);
+  lock(true);
+  setStatus("Recorded preview", false);
+  $("#viewport").classList.remove("ready");
+  $("#divider").style.left = "50%";
+  $("#left-label").hidden = false;
+  $("#right-label").hidden = false;
+  $("#divider").hidden = false;
+  $("#frame").textContent = "Recorded frame 0020";
+  $("#view-info").textContent = "Bilinear / temporal";
+  $("#legend").textContent = "Recorded 1080p comparison from the held-out evaluation.";
+  $("#notice").hidden = false;
+  $("#notice").textContent = error.message;
+}
+async function configure(initial = false) {
+  if (busy) return;
+  busy = true;
+  lock(true);
+  const resume = playing;
+  playingState(false);
+  try {
+    const h = Number($("#resolution").value),
+      w = (h * 16) / 9;
+    if (engine) {
+      await context.device.queue.onSubmittedWorkDone();
+      engine.destroy();
+      engine = null;
+    }
+    const path = $("#path").value;
+    engine = await Engine.create(
+      context,
+      $("#screen"),
+      w,
+      h,
+      3,
+      { static: 73, orbit: 109, pan: 151 }[path],
+    );
+    engine.path = path;
+    engine.split = Number($("#split").value) / 100;
+    engine.mode = mode;
+    // Start on a measured held-out frame with a fully populated history.
+    const count = initial ? 21 : 1;
+    for (let k = 0; k < count; k++) engine.draw();
+    await context.device.queue.onSubmittedWorkDone();
+    $("#viewport").classList.add("ready");
+    $("#input-size").textContent = w / 2 + " × " + h / 2 + " input";
+    setStatus("WebGPU online", true);
+    showFrame();
+    busy = false;
+    lock(false);
+    playingState(
+      resume ||
+        (!initial &&
+          path !== "static" &&
+          location.hash !== "#measurements" &&
+          location.hash !== "#method"),
+    );
+  } catch (error) {
+    failed(error);
+  }
+}
+$("#path").addEventListener("change", () => configure());
+$("#resolution").addEventListener("change", () => configure());
+$("#split").addEventListener("input", redraw);
+// Match the handle exactly to the pointer, including the extreme edges of the image.
+function seek(ev) {
+  const r = $("#viewport").getBoundingClientRect();
+  $("#split").value = Math.max(0, Math.min(100, (100 * (ev.clientX - r.left)) / r.width));
+  redraw();
+}
+$("#split").addEventListener("pointerdown", (ev) => {
+  ev.preventDefault();
+  ev.target.focus();
+  ev.target.setPointerCapture(ev.pointerId);
+  seek(ev);
+});
+$("#split").addEventListener("pointermove", (ev) => {
+  if (ev.target.hasPointerCapture(ev.pointerId)) seek(ev);
+});
+$("#split").addEventListener("pointerup", (ev) => {
+  if (ev.target.hasPointerCapture(ev.pointerId)) ev.target.releasePointerCapture(ev.pointerId);
+});
+document
+  .querySelectorAll(".mode")
+  .forEach((b) => b.addEventListener("click", () => inspection(+b.dataset.mode)));
+$("#play").addEventListener("click", () => playingState(!playing));
+$("#restart").addEventListener("click", () => {
+  engine.frame = 0;
+  engine.draw();
+  showFrame();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) playingState(false);
+});
+async function measurements() {
+  const [q, b, memory] = await Promise.all(
+    ["quality", "performance", "memory"].map((n) =>
+      fetch("results/" + n + ".json").then((r) => r.json()),
+    ),
+  );
+  const quality = q.overall,
+    r = b.runs.find((x) => x.h === 1080);
+  const ratio = quality.Bilinear.instability / quality["Temporal U-Net"].instability;
+  $("#m-ratio").innerHTML = ratio.toFixed(1) + "<span>×</span>";
+  $("#m-time").innerHTML = r.reconstruction.p50.toFixed(2) + "<span>ms</span>";
+  function row(target, labels, best) {
+    const tr = document.createElement("tr");
+    if (best) tr.className = "best";
+    labels.forEach((v) => {
+      const td = document.createElement("td");
+      td.textContent = v;
+      tr.append(td);
+    });
+    $(target).append(tr);
+  }
+  Object.entries(quality).forEach(([name, v]) =>
+    row(
+      "#quality",
+      [
+        name,
+        v.psnr.toFixed(2) + " dB",
+        v.ssim.toFixed(4),
+        v.lpips.toFixed(4),
+        v.instability.toFixed(5),
+      ],
+      name === "Temporal U-Net",
+    ),
+  );
+  b.runs.forEach((v) =>
+    row(
+      "#performance",
+      [
+        v.h + "p",
+        ...[v.completion.p50, v.completion.p99, v.reconstruction.p50, v.reconstruction.p99].map(
+          (n) => n.toFixed(2) + " ms",
+        ),
+        (v.logicalBytes / 1048576).toFixed(1) + " MiB",
+        (memory.find((r) => r.height === v.h).deltaBytes / 1048576).toFixed(1) + " MiB",
+      ],
+      v.h === 1080,
+    ),
+  );
+}
+lock(true);
+measurements().catch((e) => {
+  $("#notice").hidden = false;
+  $("#notice").textContent = "Measurement files unavailable. " + e.message;
+});
+try {
+  context = await gpu();
+  context.device.addEventListener("uncapturederror", (e) => failed(e.error));
+  context.device.lost.then((info) =>
+    failed(Error("GPU session ended. Reload to reconnect. " + info.message)),
+  );
+  await configure(true);
+} catch (error) {
+  failed(error);
+}

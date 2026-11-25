@@ -1,0 +1,77 @@
+{
+  "name": "temporal",
+  "stride": 16,
+  "params": 687700,
+  "layers": [
+    {
+      "input": 12,
+      "output": 16,
+      "stride": 2,
+      "weight": 0,
+      "bias": 432
+    },
+    {
+      "input": 16,
+      "output": 32,
+      "stride": 2,
+      "weight": 436,
+      "bias": 1588
+    },
+    {
+      "input": 32,
+      "output": 64,
+      "stride": 2,
+      "weight": 1596,
+      "bias": 6204
+    },
+    {
+      "input": 64,
+      "output": 128,
+      "stride": 2,
+      "weight": 6220,
+      "bias": 24652
+    },
+    {
+      "input": 128,
+      "output": 192,
+      "stride": 1,
+      "weight": 24684,
+      "bias": 79980
+    },
+    {
+      "input": 192,
+      "output": 128,
+      "stride": 1,
+      "weight": 80028,
+      "bias": 135324
+    },
+    {
+      "input": 192,
+      "output": 64,
+      "stride": 1,
+      "weight": 135356,
+      "bias": 163004
+    },
+    {
+      "input": 96,
+      "output": 32,
+      "stride": 1,
+      "weight": 163020,
+      "bias": 169932
+    },
+    {
+      "input": 48,
+      "output": 16,
+      "stride": 1,
+      "weight": 169940,
+      "bias": 171668
+    },
+    {
+      "input": 28,
+      "output": 4,
+      "stride": 1,
+      "weight": 171672,
+      "bias": 171924
+    }
+  ]
+}
