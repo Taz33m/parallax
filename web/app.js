@@ -1,5 +1,6 @@
 import { gpu } from "./raster.js";
 import { Engine } from "./engine.js";
+import { loadAsset } from "./assets.js";
 const $ = (s) => document.querySelector(s);
 const controls = [
   ...document.querySelectorAll("aside button,aside select,.transport button,#split"),
@@ -176,7 +177,7 @@ document.addEventListener("visibilitychange", () => {
 async function measurements() {
   const [q, b, memory] = await Promise.all(
     ["quality", "performance", "memory"].map((n) =>
-      fetch("results/" + n + ".json").then((r) => r.json()),
+      loadAsset("results/" + n + ".json").then((r) => r.json()),
     ),
   );
   const quality = q.overall,

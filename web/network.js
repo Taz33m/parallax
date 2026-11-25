@@ -1,4 +1,5 @@
 import { moduleFrom, group } from "./raster.js";
+import { loadAsset } from "./assets.js";
 export class Network {
   static async create(raster, name = "temporal") {
     const net = new Network(),
@@ -20,11 +21,7 @@ export class Network {
       if (data) device.queue.writeBuffer(b, 0, data);
       return b;
     };
-    const fetchModel = async (ext) => {
-      const r = await fetch(new URL("../models/" + name + ext, import.meta.url));
-      if (!r.ok) throw Error("Missing " + name + ext);
-      return r;
-    };
+    const fetchModel = (ext) => loadAsset("models/" + name + ext);
     const layout = await (await fetchModel(".json")).json(),
       blob = await (await fetchModel(".f16")).arrayBuffer();
     if (blob.byteLength !== layout.params * 2) throw Error("Weight length mismatch");

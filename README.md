@@ -6,6 +6,8 @@ A browser-runnable study of temporal super-resolution. At 1080p on an Apple M5 P
 
 [Watch the 15-second walkthrough](media/parallax-study.mp4). It starts with the split viewer, switches to the native-reference error heatmap at 4 s, shows rejected history at 6 s, and enters the fast lateral pan at 9 s.
 
+[Download the standalone workbench](parallax.html?raw=1) and open the HTML file in Chrome. It includes the trained temporal model, shaders, recorded preview and measurement tables. A WebGPU adapter with `shader-f16` runs the live comparison, heatmap and camera paths directly from disk.
+
 ## Held-out reconstruction quality
 
 Meridian Court was excluded from training. The table covers 96 consecutive-frame outputs at 1920 × 1080, with 32 scored frames for each of three camera paths. Both neural methods use readbacks from the actual browser shaders. Every method receives the same noisy 960 × 540 samples and the same jitter offsets.
@@ -40,7 +42,7 @@ Apple M5 Pro, 20 GPU cores, 48 GB unified memory, macOS 27.0, headless Google Ch
 
 ## Run the workbench
 
-Serve the repository root over localhost or HTTPS. The browser needs WebGPU and `shader-f16`. The two trained model exports are included. The demo runs without a build, package install or inference framework.
+For development, serve the repository root over localhost or HTTPS. The browser needs WebGPU and `shader-f16`. The two trained model exports are included. The demo runs without a build, package install or inference framework.
 
 ```sh
 python3 -m http.server 8421 --bind 127.0.0.1
@@ -81,6 +83,8 @@ python study/browser.py benchmark
 python study/memory.py
 python study/film.py
 ```
+
+To rebuild the single-file download after changing the demo, weights or measurement tables, run `python study/package_demo.py`. Packaging uses Node.js and obtains the pinned esbuild release through npm. Run `python study/check_package.py` to compare four rendered views with the served demo and exercise the fast pan in an isolated offline copy. Opening the resulting HTML only requires the browser.
 
 The parity check reads back both WGSL variants for locked and fast-pan training clips and compares them with FP32 PyTorch using the same exported weights. Across 32 comparisons the worst frame-mean absolute RGB difference was **0.00038**, and the worst within-frame p99 was **0.00123** on a 0–1 scale. The memory sampler uses macOS `vmmap`. Film export uses FFmpeg. [Parity results](results/parity.json) · [Capture and benchmark harness](study/runner.js)
 

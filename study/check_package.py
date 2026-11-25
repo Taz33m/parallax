@@ -1,0 +1,77 @@
+"""Verify that the movable offline download renders the same frame as the source demo."""
+
+import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+
+from browser import ROOT, run_browser
+
+
+def snapshots(page):
+    page.wait_for_selector(".viewport.ready")
+    assert page.locator("#frame").text_content() == "Frame 0020"
+    snapshots = {}
+    for mode, split, name in [
+        (0, 0, "neural"),
+        (0, 100, "bilinear"),
+        (1, 50, "heatmap"),
+        (2, None, "rejection"),
+    ]:
+        page.locator(f'[data-mode="{mode}"]').click()
+        if split is not None:
+            page.locator("#split").fill(str(split))
+        snapshots[name] = page.locator("#screen").screenshot()
+    assert len(set(snapshots.values())) == len(snapshots)
+    return snapshots
+
+
+def check(served, base, _config):
+    served.goto(base)
+    expected = snapshots(served)
+    with TemporaryDirectory() as temp:
+        copy = Path(temp) / "Renamed workbench.html"
+        shutil.copyfile(ROOT / "parallax.html", copy)
+        offline = served.context.browser.new_context(
+            offline=True, viewport=served.viewport_size
+        )
+        try:
+            page = offline.new_page()
+            other_requests = []
+            errors = []
+
+            def record_request(request):
+                if request.url != copy.as_uri() and urlsplit(
+                    request.url
+                ).scheme not in {"data", "blob"}:
+                    other_requests.append(request.url)
+
+            page.on("request", record_request)
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(copy.as_uri())
+            for name, image in snapshots(page).items():
+                assert image == expected[name], f"Offline {name} view changed"
+            page.select_option("#path", "pan")
+            page.wait_for_function(
+                "Number(document.querySelector('#frame').textContent.slice(6)) > 30"
+            )
+            page.get_by_role("button", name="Pause camera sequence").click()
+            for tab in [served, page]:
+                tab.locator('nav a[href="#measurements"]').click()
+                tab.locator("#performance td").first.wait_for()
+            for table in ["#quality", "#performance"]:
+                assert (
+                    page.locator(table).inner_text()
+                    == served.locator(table).inner_text()
+                )
+            assert not other_requests, other_requests
+            assert not errors, errors
+        finally:
+            offline.close()
+    print(
+        "Four views match. Fast pan and measurement tables work in the isolated offline copy."
+    )
+
+
+if __name__ == "__main__":
+    run_browser(check, {})

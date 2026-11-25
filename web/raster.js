@@ -1,7 +1,7 @@
 import { geometry, camera, jitter, reprojection } from "./scene.js";
+import { loadAsset } from "./assets.js";
 export async function moduleFrom(device, url, header = "") {
-  const r = await fetch(new URL(url, import.meta.url));
-  if (!r.ok) throw Error("Missing shader " + url);
+  const r = await loadAsset("web/" + url);
   const module = device.createShaderModule({ label: url, code: header + (await r.text()) });
   const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === "error");
   if (errors.length)
@@ -11,7 +11,11 @@ export async function moduleFrom(device, url, header = "") {
 export async function gpu() {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter)
-    throw Error("WebGPU requires a hardware adapter and a secure origin (localhost or HTTPS).");
+    throw Error(
+      globalThis.isSecureContext
+        ? "Live reconstruction requires access to a WebGPU hardware adapter."
+        : "Open the standalone HTML file directly or serve the demo over localhost or HTTPS.",
+    );
   if (!adapter.features.has("shader-f16"))
     throw Error("This adapter lacks shader-f16. Use a WebGPU browser with native FP16.");
   const timing = adapter.features.has("timestamp-query");
