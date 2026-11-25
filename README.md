@@ -1,12 +1,19 @@
 # Parallax
 
-A browser-runnable study of temporal super-resolution. At 1080p on an Apple M5 Pro, the neural reconstruction pass took **0.46 ms p50 and 0.72 ms p99**. On the held-out scene, static-region frame difference fell from **0.05155 with bilinear to 0.00983 with temporal reconstruction**, a **5.24× reduction**.
+**Temporal neural reconstruction in WebGPU.** Parallax reconstructs a full-resolution frame from a jittered, quarter-resolution raster and the previous frame’s history. A 687,700-parameter FP16 U-Net predicts filter coefficients for each 16×16 output tile.
 
-[![Bilinear and neural reconstruction of the same held-out frame in the Parallax workbench](media/workbench.webp)](media/parallax-study.mp4)
+**[Download the workbench](https://github.com/Taz33m/parallax/raw/refs/heads/main/parallax.html)** · **[Watch the 15-second walkthrough](https://raw.githubusercontent.com/Taz33m/parallax/main/media/parallax-study.mp4)** · [Reproduce the study](#training-and-reproduction)
 
-[Watch the 15-second walkthrough](media/parallax-study.mp4). It starts with the split viewer, switches to the native-reference error heatmap at 4 s, shows rejected history at 6 s, and enters the fast lateral pan at 9 s.
+[![Parallax workbench showing the same Meridian Court frame reconstructed with bilinear filtering on the left and a temporal U-Net on the right](media/workbench.webp)](https://raw.githubusercontent.com/Taz33m/parallax/main/media/parallax-study.mp4)
 
-[Download the standalone workbench](parallax.html?raw=1) and open the HTML file in Chrome. It includes the trained temporal model, shaders, recorded preview and measurement tables. A WebGPU adapter with `shader-f16` runs the live comparison, heatmap and camera paths directly from disk.
+| Reconstruction pass | Complete frame | Temporal stability |
+| :--- | :--- | :--- |
+| **0.46 ms** median · **0.72 ms** p99 | **1.40 ms** p99 | **5.24×** lower instability than bilinear |
+| 1080p · Apple M5 Pro | 2,000 measured frames · headless Chrome | 96 scored frames · held-out Meridian Court |
+
+Open the downloaded HTML in Chrome with a WebGPU adapter that supports `shader-f16`. The file includes the trained model and runs offline. Drag the divider to inspect the same frame, switch to the native-reference error heatmap, or play the fast pan with rejected history highlighted.
+
+[Quality results](#held-out-reconstruction-quality) · [Timing and memory](#m5-pro-frame-time-and-memory) · [Design lineage](#design-lineage) · [Limitations](#limitations)
 
 ## Held-out reconstruction quality
 
@@ -51,6 +58,12 @@ python3 -m http.server 8421 --bind 127.0.0.1
 Open [the local workbench](http://127.0.0.1:8421/). It starts paused on frame 20 of the measured locked-camera clip. Drag the divider or focus it and use the arrow keys. Both halves show the same instant. **Error heatmap** displays mean absolute RGB error against the clean native render, with unit-range error multiplied by 12. **Ghost rejection** marks depth-rejected pixels in red and depth-valid pixels whose history was color-clamped in cyan. Change the camera path to play a slow orbit or fast pan. Changing the path or resolution resets history.
 
 The inspector’s compute trace plots the peak GPU reconstruction time in each group of 25 recorded frames from the 1080p M5 Pro benchmark. The Measurements view compares instability across all four methods.
+
+## Design lineage
+
+The history-rejection design follows SVGF's geometric rejection (backprojected depth, normals, mesh ID) and adds a variance-clamped color clamp from the TAA lineage. SVGF is analytic — a fixed edge-avoiding à-trous kernel with luminance-variance weighting — and its authors name highly aliased primary rays as a failure case, which is precisely this task's degradation. This work keeps the geometric rejection, replaces the fixed kernel with learned 16×16 coefficient prediction, and measures the difference.
+
+Parallax implements the depth-consistency test. Normals and mesh IDs belong to the original SVGF consistency test. The held-out experiment compares Parallax with bilinear, Lanczos-3, and an independently trained spatial U-Net. The spatial comparison measures the contribution of history within this architecture. [Schied et al., HPG 2017](https://research.nvidia.com/labs/rtr/publication/schied2017spatiotemporal/) · [Parallax rejection shader](web/shaders/reconstruction.wgsl)
 
 ## How reconstruction works
 
