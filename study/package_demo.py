@@ -34,6 +34,7 @@ def build():
     resources = {
         "models/temporal.f16": "application/octet-stream",
         "models/temporal.json": "application/json",
+        "results/frame-times.csv.gz": "application/gzip",
         **{
             f"results/{name}.json": "application/json"
             for name in ("quality", "performance", "memory")
@@ -55,11 +56,10 @@ def build():
             f"<style>\n{css}</style>",
             1,
         ),
-        (
-            'src="media/meridian.webp"',
-            f'src="{data_url("media/meridian.webp", "image/webp")}"',
-            1,
-        ),
+        *[
+            (f'src="{path}"', f'src="{data_url(path, "image/webp")}"', 1)
+            for path in ("media/meridian.webp", "media/silicon.webp")
+        ],
         (
             'href="README.md"',
             f'download="Parallax-study.md" href="{data_url("README.md", "text/markdown")}"',

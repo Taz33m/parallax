@@ -10,6 +10,8 @@ from browser import ROOT, run_browser
 
 def snapshots(page):
     page.wait_for_selector(".viewport.ready")
+    page.wait_for_function("document.querySelector('.hero-art').naturalWidth > 0")
+    page.locator("#compute-trace").wait_for()
     assert page.locator("#frame").text_content() == "Frame 0020"
     snapshots = {}
     for mode, split, name in [
@@ -51,6 +53,10 @@ def check(served, base, _config):
             page.goto(copy.as_uri())
             for name, image in snapshots(page).items():
                 assert image == expected[name], f"Offline {name} view changed"
+            trace_image = "canvas => canvas.toDataURL()"
+            assert page.locator("#trace-line").evaluate(trace_image) == served.locator(
+                "#trace-line"
+            ).evaluate(trace_image)
             page.select_option("#path", "pan")
             page.wait_for_function(
                 "Number(document.querySelector('#frame').textContent.slice(6)) > 30"
@@ -59,7 +65,7 @@ def check(served, base, _config):
             for tab in [served, page]:
                 tab.locator('nav a[href="#measurements"]').click()
                 tab.locator("#performance td").first.wait_for()
-            for table in ["#quality", "#performance"]:
+            for table in ["#quality", "#performance", "#instability-bars"]:
                 assert (
                     page.locator(table).inner_text()
                     == served.locator(table).inner_text()

@@ -25,6 +25,7 @@ const showFrame = () => {
 function playingState(on) {
   playing = on;
   $("#play").classList.toggle("playing", on);
+  $("#play-label").textContent = on ? "Pause" : "Play";
   $("#play").setAttribute("aria-label", on ? "Pause camera sequence" : "Play camera sequence");
   cancelAnimationFrame(animation);
   if (on) animation = requestAnimationFrame(tick);
@@ -174,6 +175,50 @@ $("#restart").addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) playingState(false);
 });
+async function recordedTrace() {
+  const blob = await (await loadAsset("results/frame-times.csv.gz")).blob();
+  // Static hosts may serve the archive with Content-Encoding: gzip.
+  const signature = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  const compressed = signature[0] === 31 && signature[1] === 139;
+  const csv = compressed
+    ? await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text()
+    : await blob.text();
+  const [header, ...rows] = csv.trim().split(/\r?\n/);
+  const columns = header.split(",");
+  const times = rows
+    .map((row) => row.split(","))
+    .filter((row) => row[columns.indexOf("height")] === "1080")
+    .map((row) => Number(row[columns.indexOf("reconstruction_ms")]));
+  if (!times.length || !times.every(Number.isFinite)) return;
+  const peaks = [];
+  const binSize = 25;
+  for (let i = 0; i < times.length; i += binSize) {
+    peaks.push(Math.max(...times.slice(i, i + binSize)));
+  }
+  const ceiling = Math.max(1, Math.ceil(Math.max(...peaks)));
+  const canvas = $("#trace-line"),
+    ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  ctx.beginPath();
+  peaks.forEach((ms, i) => {
+    const x = (i * width) / Math.max(1, peaks.length - 1),
+      y = height * (1 - ms / ceiling);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#86cf00";
+  ctx.lineWidth = 2.7;
+  ctx.stroke();
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(118,185,0,.14)";
+  ctx.fill();
+  $("#trace-scale").textContent = "0–" + ceiling + " ms";
+  $("#trace-caption").textContent =
+    times.length.toLocaleString("en-US") + " frames · peak per " + binSize + " frames";
+  $("#compute-trace").hidden = false;
+}
 async function measurements() {
   const [q, b, memory] = await Promise.all(
     ["quality", "performance", "memory"].map((n) =>
@@ -183,7 +228,7 @@ async function measurements() {
   const quality = q.overall,
     r = b.runs.find((x) => x.h === 1080);
   const ratio = quality.Bilinear.instability / quality["Temporal U-Net"].instability;
-  $("#m-ratio").innerHTML = ratio.toFixed(1) + "<span>×</span>";
+  $("#m-ratio").innerHTML = ratio.toFixed(2) + "<span>×</span>";
   $("#m-time").innerHTML = r.reconstruction.p50.toFixed(2) + "<span>ms</span>";
   function row(target, labels, best) {
     const tr = document.createElement("tr");
@@ -208,6 +253,21 @@ async function measurements() {
       name === "Temporal U-Net",
     ),
   );
+  // Normalize every bar to the same measured maximum, with zero at the left.
+  const largest = Math.max(...Object.values(quality).map((v) => v.instability));
+  for (const [name, { instability }] of Object.entries(quality)) {
+    const bar = document.createElement("div");
+    bar.className = "metric-bar";
+    if (name === "Temporal U-Net") bar.classList.add("best");
+    const label = document.createElement("span");
+    label.textContent = name;
+    const value = document.createElement("strong");
+    value.textContent = instability.toFixed(5);
+    const track = document.createElement("i");
+    track.style.setProperty("--fill", (100 * instability) / largest + "%");
+    bar.append(label, value, track);
+    $("#instability-bars").append(bar);
+  }
   b.runs.forEach((v) =>
     row(
       "#performance",
@@ -224,6 +284,7 @@ async function measurements() {
   );
 }
 lock(true);
+recordedTrace().catch((error) => console.warn("Recorded compute trace unavailable", error));
 measurements().catch((e) => {
   $("#notice").hidden = false;
   $("#notice").textContent = "Measurement files unavailable. " + e.message;

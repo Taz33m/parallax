@@ -16,19 +16,19 @@ def record(page, base, cfg):
     # Crop to the work surface with its controls, mode key and both comparison labels.
     box = page.locator(".workspace").bounding_box()
     top = round(box["y"]) - 12
-    bottom = page.locator("#legend").bounding_box()
+    bottom = round(box["y"] + box["height"])
     crop = {
         "x": 0,
         "y": top,
         "width": 1440,
-        "height": round(bottom["y"] + bottom["height"]) - top,
+        "height": bottom - top,
     }
     cover = page.screenshot(
         clip={
             "x": 0,
             "y": 0,
             "width": 1440,
-            "height": round(bottom["y"] + bottom["height"]),
+            "height": bottom,
         }
     )
     Image.open(io.BytesIO(cover)).save(
@@ -51,7 +51,7 @@ def record(page, base, cfg):
             "pipe:0",
             "-an",
             "-vf",
-            "pad=1440:810:(ow-iw)/2:(oh-ih)/2:color=0x141614",
+            "pad=1440:810:(ow-iw)/2:(oh-ih)/2:color=0x08090a",
             "-c:v",
             "libx264",
             "-preset",

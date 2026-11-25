@@ -50,6 +50,8 @@ python3 -m http.server 8421 --bind 127.0.0.1
 
 Open [the local workbench](http://127.0.0.1:8421/). It starts paused on frame 20 of the measured locked-camera clip. Drag the divider or focus it and use the arrow keys. Both halves show the same instant. **Error heatmap** displays mean absolute RGB error against the clean native render, with unit-range error multiplied by 12. **Ghost rejection** marks depth-rejected pixels in red and depth-valid pixels whose history was color-clamped in cyan. Change the camera path to play a slow orbit or fast pan. Changing the path or resolution resets history.
 
+The inspector’s compute trace plots the peak GPU reconstruction time in each group of 25 recorded frames from the 1080p M5 Pro benchmark. The Measurements view compares instability across all four methods.
+
 ## How reconstruction works
 
 1. **Capture a paired observation.** The rasterizer draws a clean native reference and a second image at half width and half height. A repeating 16-phase Halton offset moves the low-resolution projection. Each shaded surface pixel receives a synthetic noise estimate built from a varying budget of one to four draws. The G-buffer stores noisy RGB and linear eye depth together. The reference is used for supervision and inspection.
@@ -95,3 +97,15 @@ The parity check reads back both WGSL variants for locked and fast-pan training 
 - No TensorRT or CUDA path. Browser inference runs in WGSL. Offline training used PyTorch on Metal.
 - Quality drops at disocclusions and during fast lateral motion. On held-out foreground pixels, mean absolute RGB error was **0.0662** where depth rejected history and **0.0213** where depth accepted it. Pixels moving over eight output pixels per frame averaged **0.0229**, compared with **0.0220** for the nearly stationary subset. These regional measurements include different surfaces. The stress view exposes the fallback at moving silhouettes.
 - The timings describe one headless browser, chip and workload. The quality figures describe one held-out scene, three short camera paths and the specified noise distribution.
+
+
+<details>
+<summary>Header artwork</summary>
+
+The built-in ImageGen tool produced the [silicon illustration](media/silicon.webp) for the workbench header. The comparison viewer and walkthrough show the WebGPU renderer. Visual references included [GeForce DLSS](https://www.nvidia.com/en-us/geforce/technologies/dlss/) and [Nsight Graphics](https://developer.nvidia.com/nsight-graphics).
+
+Generation prompt
+
+> Wide 3:1 macro product photograph for a graphics research workbench. A graphite silicon die on a black PCB, chamfered silver edges and precise electric-green circuit traces, shot from a low oblique angle. Place the chip at the right third, with clean near-black negative space on the left for a title. Restrained cinematic studio lighting, crisp etched details. No lettering or logos.
+
+</details>

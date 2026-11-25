@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#141614" />
+    <meta name="theme-color" content="#08090a" />
     <title>Parallax · Reconstruction lab</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="web/style.css" />
@@ -12,7 +12,7 @@
     <header class="top">
       <div class="top-inner">
         <a class="brand" href="#workbench" aria-label="Parallax workbench"
-          ><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Parallax</a
+          ><span class="mark" aria-hidden="true"></span>Parallax</a
         >
         <nav aria-label="Study sections">
           <a href="#workbench" aria-current="page">Workbench</a
@@ -23,21 +23,19 @@
     </header>
     <main>
       <section id="workbench">
-        <div class="heading">
-          <div>
-            <div class="eyebrow"><i></i> TEMPORAL SUPER-RESOLUTION</div>
-            <h1>Reconstruction lab<span>.</span></h1>
-            <p>
-              Explore how a neural history buffer recovers detail from a noisy, quarter-resolution
-              render.
-            </p>
+        <header class="hero">
+          <img class="hero-art" src="media/silicon.webp" alt="" width="2172" height="724" />
+          <div class="hero-inner">
+            <div class="eyebrow">Temporal super-resolution</div>
+            <h1>Reconstruction Lab</h1>
+            <p>Compare bilinear and neural reconstruction on the same noisy frame.</p>
           </div>
-        </div>
+        </header>
         <div class="workspace">
           <div class="viewport-panel">
             <div class="panel-head">
               <div class="scene-name">
-                <span class="cube" aria-hidden="true">◇</span>
+                <span class="viewfinder" aria-hidden="true"></span>
                 <h2>Meridian Court</h2>
               </div>
               <span class="tag">Held-out scene</span>
@@ -53,7 +51,7 @@
               <canvas id="screen" aria-label="Live reconstruction of Meridian Court"></canvas>
               <span id="left-label" class="image-label left"><i></i>Bilinear</span
               ><span id="right-label" class="image-label right"><i></i>Temporal U-Net</span>
-              <div id="divider"><span>‹ ›</span></div>
+              <div id="divider" aria-hidden="true"><span></span></div>
               <input
                 id="split"
                 aria-label="Comparison split position"
@@ -72,7 +70,7 @@
                   aria-label="Play camera sequence"
                   title="Play or pause"
                 >
-                  <span class="play-icon"></span>
+                  <span class="play-icon"></span><span id="play-label">Play</span>
                 </button>
                 <button
                   id="restart"
@@ -85,92 +83,115 @@
               </div>
               <span id="view-info">Bilinear / temporal</span>
             </div>
+            <div id="legend" class="legend" aria-live="polite">
+              <span class="hint-symbol">↔</span> Drag the divider to compare the same frame.
+            </div>
           </div>
           <aside>
-            <h2>Render controls</h2>
-            <fieldset id="modes">
-              <legend>Inspection view</legend>
-              <button class="mode selected" data-mode="0" aria-pressed="true">
-                <span class="mode-icon comparison"></span>Comparison<span class="radio"></span>
-              </button>
-              <button class="mode" data-mode="1" aria-pressed="false">
-                <span class="mode-icon heat"></span>Error heatmap<span class="radio"></span>
-              </button>
-              <button class="mode" data-mode="2" aria-pressed="false">
-                <span class="mode-icon reject"></span>Ghost rejection<span class="radio"></span>
-              </button>
-            </fieldset>
-            <div class="control">
-              <label for="path">Camera path</label
-              ><select id="path">
-                <option value="static">Locked camera</option>
-                <option value="orbit">Slow orbit</option>
-                <option value="pan">Fast lateral pan</option>
-              </select>
+            <div class="inspector-head">
+              <h2>Render controls</h2>
+              <span class="sliders-icon" aria-hidden="true"></span>
             </div>
-            <div class="control">
-              <label for="resolution">Output resolution</label
-              ><select id="resolution">
-                <option value="720">1280 × 720</option>
-                <option value="1080" selected>1920 × 1080</option>
-                <option value="1440">2560 × 1440</option>
-              </select>
+            <div class="inspector-body">
+              <fieldset id="modes">
+                <legend>Inspection view</legend>
+                <button class="mode selected" data-mode="0" aria-pressed="true">
+                  <span class="mode-icon comparison"></span>Comparison<span class="radio"></span>
+                </button>
+                <button class="mode" data-mode="1" aria-pressed="false">
+                  <span class="mode-icon heat"></span>Error heatmap<span class="radio"></span>
+                </button>
+                <button class="mode" data-mode="2" aria-pressed="false">
+                  <span class="mode-icon reject"></span>Ghost rejection<span class="radio"></span>
+                </button>
+              </fieldset>
+              <div class="control">
+                <label for="path">Camera path</label
+                ><select id="path">
+                  <option value="static">Locked camera</option>
+                  <option value="orbit">Slow orbit</option>
+                  <option value="pan">Fast lateral pan</option>
+                </select>
+              </div>
+              <div class="control">
+                <label for="resolution">Output resolution</label
+                ><select id="resolution">
+                  <option value="720">1280 × 720</option>
+                  <option value="1080" selected>1920 × 1080</option>
+                  <option value="1440">2560 × 1440</option>
+                </select>
+              </div>
+              <div class="signal">
+                <i></i><span id="input-size">960 × 540 input</span><b>→</b><span>2× resolve</span>
+              </div>
             </div>
-            <div class="signal">
-              <i></i><span id="input-size">960 × 540 input</span><b>→</b><span>2× resolve</span>
-            </div>
+            <section class="bench-summary" aria-label="Recorded benchmark highlights">
+              <div class="bench-head">
+                <h3>1080p benchmark</h3>
+                <a href="#measurements">Results <span aria-hidden="true">↗</span></a>
+              </div>
+              <dl>
+                <div>
+                  <dt>Compute p50</dt>
+                  <dd id="m-time">—</dd>
+                  <small>Apple M5 Pro</small>
+                </div>
+                <div>
+                  <dt>Stability gain</dt>
+                  <dd id="m-ratio">—</dd>
+                  <small>vs. bilinear</small>
+                </div>
+              </dl>
+              <figure class="trace" id="compute-trace" hidden>
+                <figcaption>GPU compute trace <span id="trace-scale"></span></figcaption>
+                <canvas
+                  id="trace-line"
+                  width="640"
+                  height="88"
+                  role="img"
+                  aria-label="Recorded GPU reconstruction time across the 1080p benchmark"
+                ></canvas>
+                <small id="trace-caption"></small>
+              </figure>
+            </section>
           </aside>
         </div>
-        <div id="legend" class="legend" aria-live="polite">
-          <span class="hint-symbol">↔</span> Drag the divider to compare the same frame.
-        </div>
         <div id="notice" role="status" hidden></div>
-        <section class="readouts" aria-label="Held-out study highlights">
-          <div>
-            <span>Reconstruction <small>p50</small></span
-            ><strong id="m-time">—</strong>
-            <p>M5 Pro · 1080p</p>
-          </div>
-          <div>
-            <span>Temporal stability</span><strong id="m-ratio">—</strong>
-            <p>Lower static-region MAD vs. bilinear</p>
-          </div>
-          <div>
-            <span>Model size</span><strong>687.7<span>k</span></strong>
-            <p>Trainable parameters</p>
-          </div>
-          <div>
-            <span>Inference passes</span><strong>1</strong>
-            <p>FP16 compute · 12 dispatches</p>
-          </div>
-        </section>
       </section>
       <section id="measurements" class="secondary" hidden>
         <div class="eyebrow"><i></i> HELD-OUT EVALUATION</div>
-        <h1>Measurements<span>.</span></h1>
+        <h1>Measurements</h1>
         <p class="intro">
           Meridian Court · 96 native 1080p frames across locked, orbit and fast-pan camera paths.
         </p>
         <article>
           <h2>Reconstruction quality</h2>
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Method</th>
-                  <th>PSNR ↑</th>
-                  <th>SSIM ↑</th>
-                  <th>LPIPS ↓</th>
-                  <th>Static MAD ↓</th>
-                </tr>
-              </thead>
-              <tbody id="quality"></tbody>
-            </table>
+          <div class="quality-layout">
+            <figure class="metric-plot">
+              <figcaption>Static-region instability <small>Lower is better</small></figcaption>
+              <div id="instability-bars"></div>
+            </figure>
+            <div class="quality-table">
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Method</th>
+                      <th>PSNR ↑</th>
+                      <th>SSIM ↑</th>
+                      <th>LPIPS ↓</th>
+                      <th>Static MAD ↓</th>
+                    </tr>
+                  </thead>
+                  <tbody id="quality"></tbody>
+                </table>
+              </div>
+              <p>
+                Static MAD measures consecutive-frame RGB change on visible, nearly stationary
+                foreground surfaces. All methods use the same samples and mask.
+              </p>
+            </div>
           </div>
-          <p>
-            Static MAD measures consecutive-frame RGB change on visible, nearly stationary
-            foreground surfaces. All methods use the same samples and mask.
-          </p>
         </article>
         <article>
           <h2>M5 Pro frame time</h2>
@@ -200,7 +221,7 @@
       </section>
       <section id="method" class="secondary" hidden>
         <div class="eyebrow"><i></i> RECONSTRUCTION PIPELINE</div>
-        <h1>Method<span>.</span></h1>
+        <h1>Method</h1>
         <p class="intro">
           Each output corresponds to a rendered input frame. The full-resolution reference supplies
           supervision and the error view.
@@ -219,9 +240,9 @@
               coordinate rejects its history.
             </li>
             <li>
-              <strong>Predict filter coefficients.</strong> Four encoder and four decoder levels use
-              current color, depth, motion and reprojected history to predict a local reconstruction
-              filter.
+              <strong>Predict filter coefficients.</strong> A 687,700-parameter FP16 U-Net with four
+              encoder and four decoder levels uses current color, depth, motion and reprojected
+              history to predict a local reconstruction filter.
             </li>
             <li>
               <strong>Resolve.</strong> Correct for the projection jitter, clamp history to the
