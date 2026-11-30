@@ -46,6 +46,21 @@ Both filters used the same raster input, jitter correction, reprojection, depth 
 
 The fixed filter saved **0.59 ms of median GPU compute** in this run. Each filter ran alone for 90 warm-up frames and 2,000 timed frames, on the same seed-151 pan trajectory, fixed first and U-Net second. Timings include browser timestamp quantization and run-to-run hardware variation. The interactive split viewer runs both histories. [Timing protocol and results](results/coefficient-timing.json) · [4,000 raw timings](results/coefficient-times.csv.gz)
 
+### Where the U-Net wins on the fast pan
+
+The U-Net reduced **spatial LPIPS in 9 of 12 motion and visibility groups**. Its largest margin was on foreground moving under 2 pixels/frame that failed the in-view depth test (0.23834 versus 0.24695). Fixed coefficients had lower RGB L1 in that same group (0.08431 versus 0.08539). The U-Net’s sole group-average RGB win came on **accepted history under 2 pixels/frame** (0.018580 versus 0.018594, a 0.07% reduction, with lower error on 27 of 32 frames).
+
+| Foreground motion (output px/frame) | Accepted history | Rejected in view | Entered view |
+| --- | ---: | ---: | ---: |
+| <2 | +0.000013 / +0.00571 | −0.001081 / +0.00861 | −0.000839 / +0.00626 |
+| 2–<8 | −0.000135 / +0.00273 | −0.001258 / +0.00653 | −0.000467 / +0.00093 |
+| 8–<24 | −0.000308 / +0.00028 | −0.001257 / +0.00319 | −0.000296 / −0.00087 |
+| ≥24 | −0.000156 / −0.00088 | −0.001103 / +0.00116 | −0.000115 / −0.00064 |
+
+Each cell gives **RGB L1 gain / spatial LPIPS gain**, computed as fixed minus U-Net. Positive values favor the U-Net. The 12 groups partition 48,133,488 foreground pixel observations from frames 8–39 of the seed-151 pan. Motion comes from current depth and the captured camera matrices. The shader supplies the shared history-validity bit. In-view rejection is a proxy for disocclusion that also includes silhouette and depth-sampling mismatches. Entered-view pixels reproject beyond the previous viewport. Spatial LPIPS uses the full-frame SqueezeNet v0.1 distance map, then averages it within each mask. Receptive fields include neighboring pixels. [Counts, absolute scores and frame wins](results/fast-pan.json) · [Analysis and crop selection](study/fast_pan.py)
+
+Open **Fast pan** in the viewer to inspect five matched 96 × 96 crops. In frame 12, diagonal bands show the largest local spatial LPIPS gain on the sampled grid (0.32982 fixed, 0.28485 U-Net). In frame 26, the U-Net wins the whole silhouette crop, while fixed wins on its depth-rejected pixels. Frame 17 shows the strongest fixed-filter RGB win. Each example includes the native reference, both outputs, a signed RGB-error map and a button to locate it in the live frame. These examples were selected by score across all 32 frames. [Download the viewer](https://github.com/Taz33m/parallax/raw/refs/heads/main/parallax.html)
+
 ## M5 Pro frame time and memory
 
 Apple M5 Pro, 20 GPU cores, 48 GB unified memory, macOS 27.0, headless Google Chrome 158.0.8127.37. Each row contains **2,000 measured frames** following 90 warm-up frames on a continuous orbit. The run used the hardware Metal adapter and Chrome's default WebGPU settings.
@@ -108,6 +123,7 @@ python study/browser.py parity
 python study/parity.py
 python study/browser.py evaluate
 python study/metrics.py
+python study/fast_pan.py
 python study/browser.py benchmark
 python study/browser.py compareTiming
 python study/memory.py

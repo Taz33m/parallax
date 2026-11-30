@@ -32,6 +32,10 @@ def build():
     ).stdout
 
     resources = {
+        **{
+            p.relative_to(ROOT).as_posix(): "image/webp"
+            for p in sorted((ROOT / "media").glob("pan-*.webp"))
+        },
         "models/fixed.f16": "application/octet-stream",
         "models/fixed.json": "application/json",
         "models/temporal.f16": "application/octet-stream",
@@ -39,7 +43,13 @@ def build():
         "results/frame-times.csv.gz": "application/gzip",
         **{
             f"results/{name}.json": "application/json"
-            for name in ("quality", "performance", "memory", "coefficient-timing")
+            for name in (
+                "quality",
+                "performance",
+                "memory",
+                "coefficient-timing",
+                "fast-pan",
+            )
         },
         **{
             p.relative_to(ROOT).as_posix(): "text/plain"

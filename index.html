@@ -15,7 +15,7 @@
           ><span class="mark" aria-hidden="true"></span>Parallax</a
         >
         <nav aria-label="Study sections">
-          <a href="#workbench" aria-current="page">Workbench</a
+          <a href="#workbench" aria-current="page">Workbench</a><a href="#fast-pan">Fast pan</a
           ><a href="#measurements">Measurements</a><a href="#method">Method</a>
         </nav>
         <span class="status"><b id="lamp"></b><span id="status">Initializing GPU</span></span>
@@ -51,6 +51,7 @@
               <canvas id="screen" aria-label="Live reconstruction of Meridian Court"></canvas>
               <span id="left-label" class="image-label left"><i></i>Fixed temporal</span
               ><span id="right-label" class="image-label right"><i></i>Temporal U-Net</span>
+              <span id="crop-outline" aria-hidden="true" hidden></span>
               <div id="divider" aria-hidden="true"><span></span></div>
               <input
                 id="split"
@@ -164,6 +165,89 @@
           </aside>
         </div>
         <div id="notice" role="status" hidden></div>
+      </section>
+      <section id="fast-pan" class="secondary" hidden>
+        <h1>Fast-pan detail</h1>
+        <p class="intro" id="pan-summary">Meridian Court · 32 held-out frames at 1080p.</p>
+        <article>
+          <div class="crop-heading">
+            <h2>Scored crops</h2>
+            <label
+              >Example
+              <select id="pan-example" disabled></select
+            ></label>
+          </div>
+          <div class="crop-strip" aria-label="Aligned 96-pixel crops">
+            <figure>
+              <canvas width="96" height="96" aria-label="Native reference crop"></canvas>
+              <figcaption>Native reference</figcaption>
+            </figure>
+            <figure>
+              <canvas width="96" height="96" aria-label="Fixed filter crop"></canvas>
+              <figcaption>Fixed temporal</figcaption>
+            </figure>
+            <figure>
+              <canvas width="96" height="96" aria-label="U-Net crop"></canvas>
+              <figcaption>Temporal U-Net</figcaption>
+            </figure>
+            <figure>
+              <canvas
+                width="96"
+                height="96"
+                aria-label="Difference between the two RGB errors"
+              ></canvas>
+              <figcaption>RGB error advantage</figcaption>
+            </figure>
+          </div>
+          <p class="delta-key">
+            <i></i> U-Net closer <i></i> Fixed closer
+            <span>Black indicates equal error. Color saturates at a 0.025 difference.</span>
+          </p>
+          <div id="crop-facts" aria-live="polite">
+            <h3 id="crop-title"></h3>
+            <p id="crop-metrics"></p>
+            <p id="crop-location"></p>
+            <p id="crop-rejection"></p>
+          </div>
+          <details class="selection-notes">
+            <summary>How the examples were selected</summary>
+            <p>
+              We ranked 96 × 96 crops across all 32 frames on a 48-pixel grid, including the image
+              edges. Each crop has at least 90% foreground. The paving-grid examples require 95%
+              accepted foreground, with the slow example also below 2 px/frame. The silhouette
+              example requires 25% in-view rejected foreground. Ranking uses the whole-crop
+              difference in RGB L1 or spatial LPIPS as labeled. These are extremes on this clip.
+            </p>
+          </details>
+          <button id="locate-crop" class="icon-btn" disabled>Show crop in live frame ↗</button>
+        </article>
+        <article>
+          <h2>Motion and history visibility</h2>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Motion (px/frame)</th>
+                  <th>History</th>
+                  <th>Foreground pixels</th>
+                  <th>Fixed L1 ↓</th>
+                  <th>U-Net L1 ↓</th>
+                  <th>Fixed spatial LPIPS ↓</th>
+                  <th>U-Net spatial LPIPS ↓</th>
+                  <th>U-Net L1 frame wins</th>
+                </tr>
+              </thead>
+              <tbody id="pan-rows"></tbody>
+            </table>
+          </div>
+          <p>
+            Each row pools foreground pixels across frames 8–39. Frame wins count the frames where
+            the U-Net had lower mean L1 among frames containing that group. In-view depth rejection
+            includes newly exposed surfaces and silhouette mismatches. Entered-view pixels reproject
+            outside the previous viewport. Spatial LPIPS averages a full-frame perceptual error map
+            over each region and includes surrounding context.
+          </p>
+        </article>
       </section>
       <section id="measurements" class="secondary" hidden>
         <div class="eyebrow"><i></i> HELD-OUT EVALUATION</div>

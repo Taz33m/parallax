@@ -1,5 +1,6 @@
 """Verify that the movable offline download renders the same frame as the source demo."""
 
+import json
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -32,6 +33,38 @@ def snapshots(page):
     assert page.locator("#frame").text_content() == "Frame 0020"
     assert len(set(snapshots.values())) == len(snapshots)
     return snapshots
+
+
+def check_fast_pan(page):
+    report = json.loads((ROOT / "results/fast-pan.json").read_text())
+    for example in report["examples"]:
+        page.locator('nav a[href="#fast-pan"]').click()
+        page.select_option("#pan-example", example["id"])
+        assert page.locator("#pan-rows tr").count() == len(report["rows"])
+        page.locator("#locate-crop").click()
+        page.wait_for_selector("#crop-outline:visible")
+        assert page.locator("#frame").inner_text() == f"Frame {example['frame']:04d}"
+        assert page.locator("#path").input_value() == "pan"
+        assert page.locator("#resolution").input_value() == "1080"
+        for split, panel in [(100, 1), (0, 2)]:
+            # Redraw before readback, while the WebGPU presentation texture is valid.
+            worst = page.evaluate(
+                """({x,y,size,split,panel}) => {
+              const slider = document.querySelector('#split');
+              slider.value = split;
+              slider.dispatchEvent(new Event('input'));
+              const dst = document.createElement('canvas');
+              dst.width = dst.height = size;
+              const ctx = dst.getContext('2d');
+              ctx.drawImage(document.querySelector('#screen'),x,y,size,size,0,0,size,size);
+              const live = ctx.getImageData(0,0,size,size).data;
+              const recorded = document.querySelectorAll('.crop-strip canvas')[panel]
+                .getContext('2d').getImageData(0,0,size,size).data;
+              return live.reduce((max,v,i)=>Math.max(max,Math.abs(v-recorded[i])),0);
+            }""",
+                dict(example, split=split, panel=panel),
+            )
+            assert worst <= 1, (example["id"], split, worst)
 
 
 def check(served, base, _config):
@@ -76,12 +109,14 @@ def check(served, base, _config):
                     page.locator(table).inner_text()
                     == served.locator(table).inner_text()
                 )
+            for tab in [served, page]:
+                check_fast_pan(tab)
             assert not other_requests, other_requests
             assert not errors, errors
         finally:
             offline.close()
     print(
-        "Five views match. Fast pan and measurement tables work in the isolated offline copy."
+        "Served and offline views match. All five scored crops match their live frames."
     )
 
 

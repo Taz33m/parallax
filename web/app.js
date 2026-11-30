@@ -1,9 +1,10 @@
 import { gpu } from "./raster.js";
 import { Engine } from "./engine.js";
 import { loadAsset } from "./assets.js";
+import { fastPan } from "./fast-pan.js";
 const $ = (s) => document.querySelector(s);
 const controls = [
-  ...document.querySelectorAll("aside button,aside select,.transport button,#split"),
+  ...document.querySelectorAll("aside button,aside select,.transport button,#split,#locate-crop"),
 ];
 let engine,
   context,
@@ -28,7 +29,10 @@ function playingState(on) {
   $("#play-label").textContent = on ? "Pause" : "Play";
   $("#play").setAttribute("aria-label", on ? "Pause camera sequence" : "Play camera sequence");
   cancelAnimationFrame(animation);
-  if (on) animation = requestAnimationFrame(tick);
+  if (on) {
+    $("#crop-outline").hidden = true;
+    animation = requestAnimationFrame(tick);
+  }
 }
 function tick() {
   if (!playing || busy) return;
@@ -71,7 +75,7 @@ function inspection(i) {
   redraw();
 }
 function route() {
-  const page = ["measurements", "method"].includes(location.hash.slice(1))
+  const page = ["measurements", "method", "fast-pan"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "workbench";
   for (const el of document.querySelectorAll("main>section")) el.hidden = el.id !== page;
@@ -102,10 +106,11 @@ function failed(error) {
   $("#notice").hidden = false;
   $("#notice").textContent = error.message;
 }
-async function configure(initial = false) {
+async function configure(initial = false, crop = null) {
   if (busy) return;
   busy = true;
   lock(true);
+  $("#crop-outline").hidden = true;
   const resume = playing;
   playingState(false);
   try {
@@ -132,7 +137,7 @@ async function configure(initial = false) {
     engine.split = Number($("#split").value) / 100;
     engine.mode = mode;
     // Start on a measured held-out frame with a fully populated history.
-    const count = initial ? 21 : 1;
+    const count = crop ? crop.frame + 1 : initial ? 21 : 1;
     for (let k = 0; k < count; k++) engine.draw();
     await context.device.queue.onSubmittedWorkDone();
     $("#viewport").classList.add("ready");
@@ -141,13 +146,18 @@ async function configure(initial = false) {
     showFrame();
     busy = false;
     lock(false);
-    playingState(
-      resume ||
-        (!initial &&
-          path !== "static" &&
-          location.hash !== "#measurements" &&
-          location.hash !== "#method"),
-    );
+    if (crop) {
+      const box = $("#crop-outline");
+      Object.assign(box.style, {
+        left: (100 * crop.x) / w + "%",
+        top: (100 * crop.y) / h + "%",
+        width: (100 * crop.size) / w + "%",
+        height: (100 * crop.size) / h + "%",
+      });
+      box.hidden = false;
+    } else {
+      playingState(!$("#workbench").hidden && (resume || (!initial && path !== "static")));
+    }
   } catch (error) {
     failed(error);
   }
@@ -179,6 +189,7 @@ document
   .forEach((b) => b.addEventListener("click", () => inspection(+b.dataset.mode)));
 $("#play").addEventListener("click", () => playingState(!playing));
 $("#restart").addEventListener("click", () => {
+  $("#crop-outline").hidden = true;
   engine.frame = 0;
   engine.draw();
   showFrame();
@@ -313,6 +324,19 @@ async function measurements() {
   );
 }
 lock(true);
+fastPan(async (crop) => {
+  if (busy || !engine) return;
+  playingState(false);
+  $("#resolution").value = "1080";
+  $("#path").value = "pan";
+  $("#baseline").value = "fixed";
+  $("#split").value = (100 * (crop.x + crop.size / 2)) / 1920;
+  inspection(0);
+  location.hash = "workbench";
+  await configure(false, crop);
+}).catch((error) => {
+  $("#pan-summary").textContent = "Fast-pan captures unavailable. " + error.message;
+});
 recordedTrace().catch((error) => console.warn("Recorded compute trace unavailable", error));
 measurements().catch((e) => {
   $("#notice").hidden = false;
