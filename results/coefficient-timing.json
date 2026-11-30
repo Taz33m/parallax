@@ -1,0 +1,61 @@
+{
+  "browser": "158.0.8127.37",
+  "os": "macOS-27.0-arm64-arm-64bit",
+  "adapter": {
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": false
+  },
+  "runs": [
+    {
+      "w": 1920,
+      "h": 1080,
+      "frames": 2000,
+      "warmup": 90,
+      "logicalBytes": 77361192,
+      "passes": 4,
+      "dispatches": 1,
+      "model": "fixed",
+      "path": "pan",
+      "seed": 151,
+      "completion": {
+        "p50": 0.800000011920929,
+        "p99": 1.699999988079071
+      },
+      "gpuFrame": {
+        "p50": 0.524288,
+        "p99": 1.376256
+      },
+      "reconstruction": {
+        "p50": 0.32768,
+        "p99": 1.114112
+      }
+    },
+    {
+      "w": 1920,
+      "h": 1080,
+      "frames": 2000,
+      "warmup": 90,
+      "logicalBytes": 79264424,
+      "passes": 4,
+      "dispatches": 12,
+      "model": "temporal",
+      "path": "pan",
+      "seed": 151,
+      "completion": {
+        "p50": 1.5,
+        "p99": 2.7999999821186066
+      },
+      "gpuFrame": {
+        "p50": 1.114112,
+        "p99": 2.359296
+      },
+      "reconstruction": {
+        "p50": 0.917504,
+        "p99": 2.097152
+      }
+    }
+  ]
+}

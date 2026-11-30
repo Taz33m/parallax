@@ -48,7 +48,7 @@ export async function parity(c) {
     [2, 93, "pan"],
   ]) {
     const r = await Raster.create(device, w, h, scene, seed);
-    for (const name of ["temporal", "spatial"]) {
+    for (const name of ["temporal", "spatial", "fixed"]) {
       const n = await Network.create(r, name),
         chunks = [];
       for (let t = 0; t < 8; t++) {
@@ -77,17 +77,20 @@ export async function evaluate(c) {
   ]) {
     const r = await Raster.create(device, w, h, 3, seed),
       n = await Network.create(r),
-      a = await Network.create(r, "spatial");
+      a = await Network.create(r, "spatial"),
+      f = await Network.create(r, "fixed");
     const frames = c.frames || 32,
       meta = [];
     for (let t = 0; t < frames + 8; t++) {
       const data = r.prepare(t, path);
       n.prepare(data, t > 0);
+      f.prepare(data, t > 0);
       a.prepare(data, t > 0);
       const e = device.createCommandEncoder();
       r.encode(e);
       const temporal = n.encode(e),
-        spatial = a.encode(e);
+        spatial = a.encode(e),
+        fixed = f.encode(e);
       device.queue.submit([e.finish()]);
       if (t >= 8) {
         meta.push(data);
@@ -97,6 +100,7 @@ export async function evaluate(c) {
           [temporal, 8],
           [spatial, 8],
           [n.debug, 4],
+          [fixed, 8],
         ]);
         await save(c, "eval/" + path + "/" + t + ".bin", new Blob(arrays));
       }
@@ -108,6 +112,7 @@ export async function evaluate(c) {
     );
     n.destroy();
     a.destroy();
+    f.destroy();
     r.destroy();
     console.log("Scoring captures ready: " + path);
   }
@@ -126,7 +131,17 @@ export async function benchmark(c) {
         [2560, 1440],
       ];
   for (const [w, h] of sizes) {
-    const scene = await Engine.create(g, document.querySelector("canvas"), w, h);
+    const model = c.model || "temporal";
+    const scene = await Engine.create(
+      g,
+      document.querySelector("canvas"),
+      w,
+      h,
+      3,
+      c.seed ?? 73,
+      model,
+    );
+    scene.path = c.path ?? "orbit";
     const q = device.createQuerySet({ type: "timestamp", count: 4 });
     const resolve = device.createBuffer({
       size: 32,
@@ -165,16 +180,34 @@ export async function benchmark(c) {
       warmup,
       logicalBytes: scene.bytes,
       passes: 4,
-      dispatches: 12,
+      dispatches: model === "fixed" ? 1 : 12,
+      model,
+      path: scene.path,
+      seed: scene.seed,
       ...stats,
     };
     result.runs.push(row);
     console.log(JSON.stringify(row));
-    await save(c, "bench/" + h + ".json", JSON.stringify(samples));
+    await save(c, (c.folder || "bench") + "/" + h + ".json", JSON.stringify(samples));
     scene.destroy();
     q.destroy();
     resolve.destroy();
     staging.destroy();
   }
-  await save(c, "bench/summary.json", JSON.stringify(result, null, 2));
+  await save(c, (c.folder || "bench") + "/summary.json", JSON.stringify(result, null, 2));
+}
+
+export async function compareTiming(c) {
+  // Identical 1080p seed, pan trajectory and canvas work; one active filter per run.
+  for (const model of ["fixed", "temporal"]) {
+    await benchmark({
+      ...c,
+      width: 1920,
+      height: 1080,
+      seed: 151,
+      path: "pan",
+      model,
+      folder: "timing-" + model,
+    });
+  }
 }

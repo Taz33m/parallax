@@ -12,7 +12,7 @@ from model import ssim
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ["Bilinear", "Lanczos-3", "Spatial U-Net", "Temporal U-Net"]
+NAMES = ["Bilinear", "Lanczos-3", "Spatial U-Net", "Fixed temporal", "Temporal U-Net"]
 
 
 def resize_axis(img, pos, axis, kernel):
@@ -66,6 +66,7 @@ def read(path, w, h, device):
         take(h, w, "<f2"),
         take(h, w, "<f2"),
         take(h, w, "u1"),
+        take(h, w, "<f2"),
     ]
     if offset != len(blob):
         raise ValueError("Invalid frame byte count")
@@ -88,11 +89,11 @@ def score(device):
         for j, meta in enumerate(info["meta"]):
             w, h = info["w"], info["h"]
             t = info["first"] + j
-            lo, ref, tmp, sp, debug = read(folder / f"{t}.bin", w, h, device)
+            lo, ref, tmp, sp, debug, fixed = read(folder / f"{t}.bin", w, h, device)
             gt = ref[:, :3]
             pred = [
                 baseline(lo[:, :3], meta["phase"], k) for k in ("bilinear", "lanczos")
-            ] + [sp[:, :3], tmp[:, :3]]
+            ] + [sp[:, :3], fixed[:, :3], tmp[:, :3]]
             foreground = tmp[:, 3:] < 119
             error = (tmp[:, :3] - gt).abs().mean(1, keepdim=True)
             for label, region in zip(
@@ -119,6 +120,8 @@ def score(device):
                     & ((gt - prev[0]).abs().amax(1, keepdim=True) <= 2.01 / 255)
                 )
                 count = int(mask.sum().item())
+            rejected = foreground & (debug[:, :1] > 0.5)
+            rejected_count = int(rejected.sum().item())
             for i, (name, img) in enumerate(zip(NAMES, pred)):
                 mse = (gt - img).square().mean().item()
                 row = dict(
@@ -130,6 +133,10 @@ def score(device):
                     lpips=perceptual(
                         img.contiguous(), gt.contiguous(), normalize=True
                     ).item(),
+                    rejectedPixels=rejected_count,
+                    rejectedSum=((img - gt).abs().mean(1, keepdim=True) * rejected)
+                    .sum()
+                    .item(),
                     staticPixels=count,
                     absoluteSum=((img - prev[1][i]).abs().mean(1, keepdim=True) * mask)
                     .sum()
@@ -149,9 +156,9 @@ def score(device):
                     raise ValueError(f"Non-finite metric: {path} frame {t} {name}")
                 data.append(row)
             prev = (gt, pred)
-            if path == "static" and j == 12:
+            if path == "pan" and j == 12:
                 comparison = pred[-1].clone()
-                comparison[:, :, :, : w // 2] = pred[0][:, :, :, : w // 2]
+                comparison[:, :, :, : w // 2] = fixed[:, :3, :, : w // 2]
                 pixels = (
                     (comparison[0].permute(1, 2, 0) * 255)
                     .round()
@@ -174,7 +181,11 @@ def score(device):
             out[name] = {
                 k: sum(r[k] for r in seq) / len(seq) for k in ["psnr", "ssim", "lpips"]
             }
+            rejected_count = sum(r["rejectedPixels"] for r in seq)
             out[name].update(
+                rejectedL1=sum(r["rejectedSum"] for r in seq) / rejected_count
+                if rejected_count
+                else None,
                 instability=sum(r["absoluteSum"] for r in seq) / count
                 if count
                 else None,

@@ -39,8 +39,12 @@ function tick() {
 function redraw() {
   const split = Number($("#split").value);
   $("#divider").style.left = split + "%";
-  $("#split").setAttribute("aria-valuetext", Math.round(split) + " percent bilinear");
+  $("#split").setAttribute(
+    "aria-valuetext",
+    Math.round(split) + " percent " + $("#baseline").selectedOptions[0].textContent,
+  );
   if (engine) {
+    engine.compareFixed = $("#baseline").value === "fixed";
     engine.split = split / 100;
     engine.mode = mode;
     engine.redraw();
@@ -53,8 +57,9 @@ function inspection(i) {
     b.setAttribute("aria-pressed", String(k === i));
   });
   for (const el of ["#left-label", "#right-label", "#divider", "#split"]) $(el).hidden = i === 2;
+  $("#left-label").textContent = $("#baseline").selectedOptions[0].textContent;
   $("#view-info").textContent = [
-    "Bilinear / temporal",
+    $("#baseline").value === "fixed" ? "Fixed / learned" : "Bilinear / learned",
     "Mean RGB error · 12×",
     "Depth / variance rejection",
   ][i];
@@ -90,7 +95,9 @@ function failed(error) {
   $("#right-label").hidden = false;
   $("#divider").hidden = false;
   $("#frame").textContent = "Recorded frame 0020";
-  $("#view-info").textContent = "Bilinear / temporal";
+  $("#baseline").value = "fixed";
+  $("#left-label").textContent = "Fixed temporal";
+  $("#view-info").textContent = "Fixed / learned";
   $("#legend").textContent = "Recorded 1080p comparison from the held-out evaluation.";
   $("#notice").hidden = false;
   $("#notice").textContent = error.message;
@@ -117,8 +124,11 @@ async function configure(initial = false) {
       h,
       3,
       { static: 73, orbit: 109, pan: 151 }[path],
+      "temporal",
+      true,
     );
     engine.path = path;
+    engine.compareFixed = $("#baseline").value === "fixed";
     engine.split = Number($("#split").value) / 100;
     engine.mode = mode;
     // Start on a measured held-out frame with a fully populated history.
@@ -142,6 +152,7 @@ async function configure(initial = false) {
     failed(error);
   }
 }
+$("#baseline").addEventListener("change", () => inspection(mode));
 $("#path").addEventListener("change", () => configure());
 $("#resolution").addEventListener("change", () => configure());
 $("#split").addEventListener("input", redraw);
@@ -220,8 +231,8 @@ async function recordedTrace() {
   $("#compute-trace").hidden = false;
 }
 async function measurements() {
-  const [q, b, memory] = await Promise.all(
-    ["quality", "performance", "memory"].map((n) =>
+  const [q, b, memory, timings] = await Promise.all(
+    ["quality", "performance", "memory", "coefficient-timing"].map((n) =>
       loadAsset("results/" + n + ".json").then((r) => r.json()),
     ),
   );
@@ -249,6 +260,7 @@ async function measurements() {
         v.ssim.toFixed(4),
         v.lpips.toFixed(4),
         v.instability.toFixed(5),
+        v.rejectedL1.toFixed(5),
       ],
       name === "Temporal U-Net",
     ),
@@ -258,7 +270,8 @@ async function measurements() {
   for (const [name, { instability }] of Object.entries(quality)) {
     const bar = document.createElement("div");
     bar.className = "metric-bar";
-    if (name === "Temporal U-Net") bar.classList.add("best");
+    if (instability === Math.min(...Object.values(quality).map((v) => v.instability)))
+      bar.classList.add("best");
     const label = document.createElement("span");
     label.textContent = name;
     const value = document.createElement("strong");
@@ -267,6 +280,22 @@ async function measurements() {
     track.style.setProperty("--fill", (100 * instability) / largest + "%");
     bar.append(label, value, track);
     $("#instability-bars").append(bar);
+  }
+  for (const run of timings.runs) {
+    row(
+      "#coefficient-timing",
+      [
+        run.model === "fixed" ? "Fixed temporal" : "Temporal U-Net",
+        run.dispatches,
+        ...[
+          run.reconstruction.p50,
+          run.reconstruction.p99,
+          run.completion.p50,
+          run.completion.p99,
+        ].map((t) => t.toFixed(2) + " ms"),
+      ],
+      false,
+    );
   }
   b.runs.forEach((v) =>
     row(

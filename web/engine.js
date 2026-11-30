@@ -1,7 +1,16 @@
 import { Raster, moduleFrom, group } from "./raster.js";
 import { Network } from "./network.js";
 export class Engine {
-  static async create(g, canvas, w, h, scene = 3, seed = 73) {
+  static async create(
+    g,
+    canvas,
+    w,
+    h,
+    scene = 3,
+    seed = 73,
+    model = "temporal",
+    compareFixed = false,
+  ) {
     const e = new Engine(),
       { device } = g;
     Object.assign(e, {
@@ -17,7 +26,8 @@ export class Engine {
       scene,
     });
     e.raster = await Raster.create(device, w, h, scene, seed);
-    e.net = await Network.create(e.raster);
+    e.net = await Network.create(e.raster, model);
+    if (compareFixed) e.fixed = await Network.create(e.raster, "fixed");
     canvas.width = w;
     canvas.height = h;
     e.context = canvas.getContext("webgpu");
@@ -34,16 +44,20 @@ export class Engine {
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
     });
     const s = device.createSampler({ minFilter: "linear", magFilter: "linear" });
-    e.groups = e.net.frames.map((t) =>
-      group(device, e.pipe, [
-        [0, e.disp],
-        [1, e.raster.low.createView()],
-        [2, t.createView()],
-        [3, e.raster.gt.createView()],
-        [4, e.net.debug.createView()],
-        [5, s],
-      ]),
-    );
+    const presentationGroups = (leftFrames) =>
+      e.net.frames.map((t, i) =>
+        group(device, e.pipe, [
+          [0, e.disp],
+          [1, (leftFrames?.[i] ?? e.raster.low).createView()],
+          [2, t.createView()],
+          [3, e.raster.gt.createView()],
+          [4, e.net.debug.createView()],
+          [5, s],
+        ]),
+      );
+    e.groups = presentationGroups();
+    if (e.fixed) e.fixedGroups = presentationGroups(e.fixed.frames);
+    e.compareFixed = compareFixed;
     e.phase = [0, 0];
     return e;
   }
@@ -52,6 +66,7 @@ export class Engine {
     new Float32Array(data).set([this.w, this.h, ...this.phase, this.split]);
     new Uint32Array(data)[5] = this.mode;
     new Float32Array(data)[6] = 12;
+    new Uint32Array(data)[7] = Number(this.compareFixed);
     this.device.queue.writeBuffer(this.disp, 0, data);
     const pass = enc.beginRenderPass({
       colorAttachments: [
@@ -65,7 +80,7 @@ export class Engine {
       ...(stamp ? { timestampWrites: stamp } : {}),
     });
     pass.setPipeline(this.pipe);
-    pass.setBindGroup(0, this.groups[this.net.index]);
+    pass.setBindGroup(0, (this.compareFixed ? this.fixedGroups : this.groups)[this.net.index]);
     pass.draw(3);
     pass.end();
   }
@@ -74,6 +89,10 @@ export class Engine {
     const data = this.raster.prepare(this.frame, this.path, this.frame === 0);
     this.phase = data.phase;
     this.raster.encode(enc, true, query ? { querySet: query, beginningOfPassWriteIndex: 0 } : null);
+    if (this.fixed) {
+      this.fixed.prepare(data, this.frame > 0);
+      this.fixed.encode(enc);
+    }
     this.net.prepare(data, this.frame > 0);
     this.net.encode(
       enc,
@@ -90,10 +109,11 @@ export class Engine {
   }
   destroy() {
     this.raster.destroy();
+    this.fixed?.destroy();
     this.net.destroy();
     this.disp.destroy();
   }
   get bytes() {
-    return this.raster.bytes + this.net.bytes + 32 + this.w * this.h * 4;
+    return this.raster.bytes + this.net.bytes + (this.fixed?.bytes ?? 0) + 32 + this.w * this.h * 4;
   }
 }

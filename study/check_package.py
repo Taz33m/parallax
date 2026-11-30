@@ -16,7 +16,7 @@ def snapshots(page):
     snapshots = {}
     for mode, split, name in [
         (0, 0, "neural"),
-        (0, 100, "bilinear"),
+        (0, 100, "fixed"),
         (1, 50, "heatmap"),
         (2, None, "rejection"),
     ]:
@@ -24,6 +24,12 @@ def snapshots(page):
         if split is not None:
             page.locator("#split").fill(str(split))
         snapshots[name] = page.locator("#screen").screenshot()
+    page.select_option("#baseline", "bilinear")
+    page.locator('[data-mode="0"]').click()
+    page.locator("#split").fill("100")
+    snapshots["bilinear"] = page.locator("#screen").screenshot()
+    page.select_option("#baseline", "fixed")
+    assert page.locator("#frame").text_content() == "Frame 0020"
     assert len(set(snapshots.values())) == len(snapshots)
     return snapshots
 
@@ -57,7 +63,7 @@ def check(served, base, _config):
             assert page.locator("#trace-line").evaluate(trace_image) == served.locator(
                 "#trace-line"
             ).evaluate(trace_image)
-            page.select_option("#path", "pan")
+            page.get_by_role("button", name="Play camera sequence").click()
             page.wait_for_function(
                 "Number(document.querySelector('#frame').textContent.slice(6)) > 30"
             )
@@ -75,7 +81,7 @@ def check(served, base, _config):
         finally:
             offline.close()
     print(
-        "Four views match. Fast pan and measurement tables work in the isolated offline copy."
+        "Five views match. Fast pan and measurement tables work in the isolated offline copy."
     )
 
 

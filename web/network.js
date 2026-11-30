@@ -12,7 +12,8 @@ export class Network {
       resources: [],
       steps: [],
       index: 0,
-      temporal: name === "temporal",
+      temporal: name !== "spatial",
+      fixed: name === "fixed",
     });
     const buffer = (size, usage, data) => {
       const b = device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST });
@@ -26,15 +27,17 @@ export class Network {
       blob = await (await fetchModel(".f16")).arrayBuffer();
     if (blob.byteLength !== layout.params * 2) throw Error("Weight length mismatch");
     const weights = buffer(blob.byteLength, GPUBufferUsage.STORAGE, blob);
-    const mod = await moduleFrom(device, "shaders/reconstruction.wgsl"),
-      cnn = await moduleFrom(device, "shaders/convolution.wgsl");
-    const make = (module, entryPoint) =>
-      device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint } });
-    [net.pack, net.conv, net.resolve] = await Promise.all([
-      make(mod, "pack"),
-      make(cnn, "conv"),
-      make(mod, "resolve"),
-    ]);
+    const mod = await moduleFrom(device, "shaders/reconstruction.wgsl");
+    const make = (module, entryPoint, constants = {}) =>
+      device.createComputePipelineAsync({
+        layout: "auto",
+        compute: { module, entryPoint, constants },
+      });
+    net.resolve = await make(mod, "resolve", { fixedField: net.fixed });
+    if (!net.fixed) {
+      net.pack = await make(mod, "pack");
+      net.conv = await make(await moduleFrom(device, "shaders/convolution.wgsl"), "conv");
+    }
     const makeTex = (format) => {
       const t = device.createTexture({
         size: [w, h],
@@ -59,10 +62,10 @@ export class Network {
       ch,
       b: buffer(width * height * ch * 2, GPUBufferUsage.STORAGE),
     });
-    const first = alloc(net.fw, net.fh, 12);
+    const first = net.fixed ? { b: weights } : alloc(net.fw, net.fh, 12);
     let src = first;
     const skips = [first];
-    for (const [i, l] of layout.layers.entries()) {
+    for (const [i, l] of (layout.layers ?? []).entries()) {
       const skip = i >= 6 ? skips[9 - i] : null;
       const dst = alloc(
         skip?.w || Math.ceil(src.w / l.stride),
@@ -106,7 +109,7 @@ export class Network {
         [3, linear],
       ];
       return [
-        group(device, net.pack, [...base, [4, first.b]]),
+        net.fixed ? null : group(device, net.pack, [...base, [4, first.b]]),
         group(device, net.resolve, [
           ...base,
           [5, src.b],
@@ -128,13 +131,15 @@ export class Network {
   encode(e, timestamps) {
     const p = e.beginComputePass(timestamps ? { timestampWrites: timestamps } : {});
     const [pack, resolve] = this.bindings[this.index];
-    p.setPipeline(this.pack);
-    p.setBindGroup(0, pack);
-    p.dispatchWorkgroups(Math.ceil(this.fw / 8), Math.ceil(this.fh / 8));
-    p.setPipeline(this.conv);
-    for (const s of this.steps) {
-      p.setBindGroup(0, s.bind);
-      p.dispatchWorkgroups(s.groups);
+    if (!this.fixed) {
+      p.setPipeline(this.pack);
+      p.setBindGroup(0, pack);
+      p.dispatchWorkgroups(Math.ceil(this.fw / 8), Math.ceil(this.fh / 8));
+      p.setPipeline(this.conv);
+      for (const s of this.steps) {
+        p.setBindGroup(0, s.bind);
+        p.dispatchWorkgroups(s.groups);
+      }
     }
     p.setPipeline(this.resolve);
     p.setBindGroup(0, resolve);

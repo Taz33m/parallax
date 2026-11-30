@@ -12,9 +12,13 @@ STRIDE = 16
 
 
 class Reconstruction(nn.Module):
-    def __init__(self, temporal=True):
+    def __init__(self, temporal=True, fixed=False):
         super().__init__()
         self.temporal = temporal
+        self.fixed = fixed
+        if fixed:
+            self.logits = nn.Parameter(torch.tensor([0.1, 0.0, 1.35, 0.0]))
+            return
         # (in, out, stride). The decoder concatenates the matching encoder skip.
         specs = [
             (12, 16, 2),
@@ -33,6 +37,10 @@ class Reconstruction(nn.Module):
         self.layers[-1].bias.data.copy_(torch.tensor([0.1, 0.0, 1.35, 0.0]))
 
     def field(self, x):
+        if self.fixed:
+            return self.logits.view(1, 4, 1, 1).expand(
+                x.size(0), 4, x.size(2), x.size(3)
+            )
         skips = [x]
         for i, layer in enumerate(self.layers):
             if i >= 6:
@@ -168,6 +176,16 @@ class Reconstruction(nn.Module):
         return torch.cat([out, z], 1), prev_uv, valid
 
     def export(self, folder):
+        if self.fixed:
+            logits = self.logits.detach().cpu().numpy().astype("<f2")
+            logits.tofile(Path(folder) / "fixed.f16")
+            (Path(folder) / "fixed.json").write_text(
+                json.dumps(
+                    dict(name="fixed", params=4, logits=logits.tolist()), indent=2
+                )
+                + "\n"
+            )
+            return
         name = "temporal" if self.temporal else "spatial"
         blob = []
         layers = []

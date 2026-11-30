@@ -28,7 +28,7 @@
           <div class="hero-inner">
             <div class="eyebrow">Temporal super-resolution</div>
             <h1>Reconstruction Lab</h1>
-            <p>Compare bilinear and neural reconstruction on the same noisy frame.</p>
+            <p>Compare fixed and learned filter coefficients on the same fast pan.</p>
           </div>
         </header>
         <div class="workspace">
@@ -49,7 +49,7 @@
                 height="1080"
               />
               <canvas id="screen" aria-label="Live reconstruction of Meridian Court"></canvas>
-              <span id="left-label" class="image-label left"><i></i>Bilinear</span
+              <span id="left-label" class="image-label left"><i></i>Fixed temporal</span
               ><span id="right-label" class="image-label right"><i></i>Temporal U-Net</span>
               <div id="divider" aria-hidden="true"><span></span></div>
               <input
@@ -81,7 +81,7 @@
                   ↺</button
                 ><span class="vertical"></span> <span id="frame">Frame 0000</span>
               </div>
-              <span id="view-info">Bilinear / temporal</span>
+              <span id="view-info">Fixed / learned</span>
             </div>
             <div id="legend" class="legend" aria-live="polite">
               <span class="hint-symbol">↔</span> Drag the divider to compare the same frame.
@@ -106,11 +106,18 @@
                 </button>
               </fieldset>
               <div class="control">
+                <label for="baseline">Left comparison</label>
+                <select id="baseline">
+                  <option value="fixed">Fixed temporal</option>
+                  <option value="bilinear">Bilinear</option>
+                </select>
+              </div>
+              <div class="control">
                 <label for="path">Camera path</label
                 ><select id="path">
                   <option value="static">Locked camera</option>
                   <option value="orbit">Slow orbit</option>
-                  <option value="pan">Fast lateral pan</option>
+                  <option value="pan" selected>Fast lateral pan</option>
                 </select>
               </div>
               <div class="control">
@@ -127,7 +134,7 @@
             </div>
             <section class="bench-summary" aria-label="Recorded benchmark highlights">
               <div class="bench-head">
-                <h3>1080p benchmark</h3>
+                <h3>U-Net · 1080p orbit</h3>
                 <a href="#measurements">Results <span aria-hidden="true">↗</span></a>
               </div>
               <dl>
@@ -181,6 +188,7 @@
                       <th>SSIM ↑</th>
                       <th>LPIPS ↓</th>
                       <th>Static MAD ↓</th>
+                      <th>Rejected L1 ↓</th>
                     </tr>
                   </thead>
                   <tbody id="quality"></tbody>
@@ -188,13 +196,36 @@
               </div>
               <p>
                 Static MAD measures consecutive-frame RGB change on visible, nearly stationary
-                foreground surfaces. All methods use the same samples and mask.
+                foreground surfaces. Rejected L1 measures RGB error where foreground history fails
+                the depth test. All methods share the same masks.
               </p>
             </div>
           </div>
         </article>
         <article>
-          <h2>M5 Pro frame time</h2>
+          <h2>1080p fast-pan timing</h2>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Temporal filter</th>
+                  <th>Dispatches</th>
+                  <th>Compute p50</th>
+                  <th>Compute p99</th>
+                  <th>Frame p50</th>
+                  <th>Frame p99</th>
+                </tr>
+              </thead>
+              <tbody id="coefficient-timing"></tbody>
+            </table>
+          </div>
+          <p>
+            Apple M5 Pro · Each filter ran alone on the same pan trajectory for 2,000 frames after
+            warm-up.
+          </p>
+        </article>
+        <article>
+          <h2>U-Net orbit timing</h2>
           <div class="table-scroll">
             <table>
               <thead>

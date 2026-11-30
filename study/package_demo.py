@@ -32,12 +32,14 @@ def build():
     ).stdout
 
     resources = {
+        "models/fixed.f16": "application/octet-stream",
+        "models/fixed.json": "application/json",
         "models/temporal.f16": "application/octet-stream",
         "models/temporal.json": "application/json",
         "results/frame-times.csv.gz": "application/gzip",
         **{
             f"results/{name}.json": "application/json"
-            for name in ("quality", "performance", "memory")
+            for name in ("quality", "performance", "memory", "coefficient-timing")
         },
         **{
             p.relative_to(ROOT).as_posix(): "text/plain"

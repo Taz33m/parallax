@@ -1,4 +1,4 @@
-struct Display { dims:vec2f,phase:vec2f,split:f32,mode:u32,gain:f32,pad:u32 }
+struct Display { dims:vec2f,phase:vec2f,split:f32,mode:u32,gain:f32,fixedLeft:u32 }
 @group(0) @binding(0) var<uniform> u:Display;
 @group(0) @binding(1) var low:texture_2d<f32>;
 @group(0) @binding(2) var neural:texture_2d<f32>;
@@ -10,7 +10,8 @@ struct Display { dims:vec2f,phase:vec2f,split:f32,mode:u32,gain:f32,pad:u32 }
 }
 @fragment fn present(@builtin(position) p:vec4f)->@location(0) vec4f{
   let uv=p.xy/u.dims;
-  let lr=textureSampleLevel(low,s,uv+2.*u.phase/u.dims,0).rgb;
+  var lr=textureSampleLevel(low,s,uv+2.*u.phase/u.dims,0).rgb;
+  if(u.fixedLeft!=0u){lr=textureLoad(low,vec2i(p.xy),0).rgb;}
   let sr=textureLoad(neural,vec2i(p.xy),0).rgb;
   var color=select(sr,lr,uv.x<u.split);
   if(u.mode==1u){

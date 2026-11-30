@@ -42,10 +42,10 @@ def clips():
     return seqs
 
 
-def train(seqs, temporal, steps, device):
+def train(seqs, name, steps, device):
     random.seed(319)
     torch.manual_seed(319)
-    model = Reconstruction(temporal).to(device)
+    model = Reconstruction(name != "spatial", fixed=name == "fixed").to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.0001)
     start = time.time()
     log = []
@@ -87,12 +87,14 @@ def train(seqs, temporal, steps, device):
         opt.param_groups[0]["lr"] = 0.00012 + 0.00088 * (
             0.5 + 0.5 * math.cos(math.pi * i / steps)
         )
+        if name == "fixed":
+            opt.param_groups[0]["lr"] *= 75
         opt.step()
         if i % 20 == 0 or i == steps - 1:
             row = dict(step=i + 1, loss=float(loss.detach().cpu()) / 4)
             log.append(row)
             print(
-                ("temporal" if temporal else "spatial"),
+                name,
                 row,
                 round(time.time() - start, 1),
                 flush=True,
@@ -107,10 +109,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=240)
     ap.add_argument("--device", default="mps")
+    ap.add_argument("--fixed-only", action="store_true")
     args = ap.parse_args()
     seqs = clips()
     reports = {
-        name: train(seqs, name == "temporal", args.steps, args.device)
-        for name in ["temporal", "spatial"]
+        name: train(seqs, name, args.steps, args.device)
+        for name in (["fixed"] if args.fixed_only else ["temporal", "spatial", "fixed"])
     }
+    if args.fixed_only and (ROOT / "results/training.json").exists():
+        reports = json.loads((ROOT / "results/training.json").read_text()) | reports
     (ROOT / "results/training.json").write_text(json.dumps(reports, indent=2) + "\n")

@@ -71,19 +71,25 @@ fn coefficients(pixel: vec2i) -> vec4f {
   return vec4f(field[cell.y * u.dims.z + cell.x]);
 }
 
+override fixedField: bool = false;
+fn coefficientLogits(pixel: vec2i) -> vec4f {
+  if (fixedField) { return vec4f(field[0]); }
+  let grid = (vec2f(pixel) + 0.5) / 16.0 - 0.5;
+  let cell = vec2i(floor(grid));
+  let fraction = fract(grid);
+  return mix(
+    mix(coefficients(cell), coefficients(cell + vec2i(1, 0)), fraction.x),
+    mix(coefficients(cell + vec2i(0, 1)), coefficients(cell + vec2i(1)), fraction.x),
+    fraction.y);
+}
+
 @compute @workgroup_size(8, 8)
 fn resolve(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= u.dims.xy)) { return; }
   let pixel = vec2i(id.xy);
   let sample = inputs(id.xy);
 
-  let grid = (vec2f(pixel) + 0.5) / 16.0 - 0.5;
-  let cell = vec2i(floor(grid));
-  let fraction = fract(grid);
-  let logits = mix(
-    mix(coefficients(cell), coefficients(cell + vec2i(1, 0)), fraction.x),
-    mix(coefficients(cell + vec2i(0, 1)), coefficients(cell + vec2i(1)), fraction.x),
-    fraction.y);
+  let logits = coefficientLogits(pixel);
   let coeff = 1.0 / (1.0 + exp(-logits));
 
   var minimum = vec3f(1);

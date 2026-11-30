@@ -11,9 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load_export(name):
-    model = Reconstruction(name == "temporal")
+    model = Reconstruction(name != "spatial", fixed=name == "fixed")
     spec = json.loads((ROOT / f"models/{name}.json").read_text())
     flat = np.fromfile(ROOT / f"models/{name}.f16", "<f2").astype("f4")
+    if model.fixed:
+        model.logits.data.copy_(torch.from_numpy(flat))
+        return model.eval()
     for layer, p in zip(model.layers, spec["layers"]):
         o, i = p["output"], p["input"]
         packed = flat[4 * p["weight"] : 4 * p["bias"]].reshape(
@@ -71,7 +74,7 @@ if __name__ == "__main__":
         rows = [
             row
             for scene, seed in [(0, 11), (2, 93)]
-            for name in ["temporal", "spatial"]
+            for name in ["temporal", "spatial", "fixed"]
             for row in check(scene, seed, name)
         ]
     print(

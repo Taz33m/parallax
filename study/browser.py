@@ -87,6 +87,31 @@ def run_browser(action, config):
 def invoke(page, base, cfg):
     page.goto(base + "/study/harness.html")
     page.evaluate("""async c=>(await import('/study/runner.js'))[c.task](c)""", cfg)
+    if cfg["task"] == "compareTiming":
+        rows = []
+        with gzip.open(ROOT / "results/coefficient-times.csv.gz", "wt") as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                ["model", "frame", "completion_ms", "gpu_frame_ms", "compute_ms"]
+            )
+            for model in ["fixed", "temporal"]:
+                folder = ROOT / (".work/timing-" + model)
+                summary = json.loads((folder / "summary.json").read_text())
+                row = summary["runs"][0]
+                rows.append(row)
+                for t, sample in enumerate(
+                    json.loads((folder / "1080.json").read_text()), row["warmup"]
+                ):
+                    writer.writerow([model, t, *sample])
+        result = dict(
+            browser=cfg["browserVersion"],
+            os=platform.platform(),
+            adapter=summary["adapter"],
+            runs=rows,
+        )
+        (ROOT / "results/coefficient-timing.json").write_text(
+            json.dumps(result, indent=2) + "\n"
+        )
     if cfg["task"] == "benchmark" and not any(
         k in cfg for k in ("width", "height", "frames")
     ):
@@ -120,7 +145,9 @@ def invoke(page, base, cfg):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("task", choices=["capture", "benchmark", "evaluate", "parity"])
+    ap.add_argument(
+        "task", choices=["capture", "benchmark", "evaluate", "parity", "compareTiming"]
+    )
     ap.add_argument("--frames", type=int)
     ap.add_argument("--width", type=int)
     ap.add_argument("--height", type=int)
